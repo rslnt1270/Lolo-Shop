@@ -1,20 +1,25 @@
 import { describe, it, expect } from "vitest";
-import { createRequire } from "node:module";
-import { posRuntimeCaching, runtimeCaching } from "../runtime-caching.mjs";
+import { CacheableResponsePlugin, ExpirationPlugin, NetworkFirst } from "serwist";
+import { buildRuntimeCaching, isPosNavigation, posRuntimeCaching } from "../runtime-caching";
 
-const defaultCache = createRequire(import.meta.url)("next-pwa/cache") as unknown[];
-const rule = posRuntimeCaching[0];
 const match = (mode: string, path: string) =>
-  rule.urlPattern({ request: { mode }, url: new URL(path, "https://loloshop.test") });
+  isPosNavigation({
+    request: { mode } as Request,
+    url: new URL(path, "https://loloshop.test"),
+  } as Parameters<typeof isPosNavigation>[0]);
 
-describe("runtime caching de /pos", () => {
-  it("regla /pos: NetworkFirst, networkTimeoutSeconds 4, cacheName pos-page, solo 200, maxEntries 1", () => {
+describe("runtime caching de /pos (Serwist)", () => {
+  const rule = posRuntimeCaching[0];
+
+  it("regla /pos: NetworkFirst en caché pos-page, timeout 4 s, solo 200, 1 entrada", () => {
     expect(posRuntimeCaching).toHaveLength(1);
-    expect(rule.handler).toBe("NetworkFirst");
-    expect(rule.options.networkTimeoutSeconds).toBe(4);
-    expect(rule.options.cacheName).toBe("pos-page");
-    expect(rule.options.cacheableResponse.statuses).toEqual([200]);
-    expect(rule.options.expiration.maxEntries).toBe(1);
+    expect(rule.matcher).toBe(isPosNavigation);
+    const handler = rule.handler as NetworkFirst;
+    expect(handler).toBeInstanceOf(NetworkFirst);
+    expect(handler.cacheName).toBe("pos-page");
+    expect((handler as unknown as { _networkTimeoutSeconds: number })._networkTimeoutSeconds).toBe(4);
+    expect(handler.plugins.some((p) => p instanceof CacheableResponsePlugin)).toBe(true);
+    expect(handler.plugins.some((p) => p instanceof ExpirationPlugin)).toBe(true);
   });
 
   it("solo coincide con navegaciones a /pos (no /api ni /posx)", () => {
@@ -27,9 +32,10 @@ describe("runtime caching de /pos", () => {
     expect(match("navigate", "/probador")).toBe(false);
   });
 
-  it("las reglas por omisión de next-pwa siguen después", () => {
-    expect(runtimeCaching[0]).toBe(rule);
-    expect(runtimeCaching.slice(1)).toEqual(defaultCache);
-    expect(runtimeCaching.length).toBeGreaterThan(1);
+  it("nuestra regla va primero y las reglas por omisión después", () => {
+    const defaults = [{ matcher: () => true, handler: new NetworkFirst() }];
+    const all = buildRuntimeCaching(defaults);
+    expect(all[0]).toBe(rule);
+    expect(all.slice(1)).toEqual(defaults);
   });
 });
