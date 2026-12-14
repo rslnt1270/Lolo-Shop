@@ -516,7 +516,10 @@ describe("POSPage", () => {
     await screen.findByText("No pudimos cargar las tiendas. Revisa tu conexión.");
     fireEvent.click(screen.getByRole("button", { name: /reintentar/i }));
     await screen.findByDisplayValue("Centro");
-    expect(screen.queryByText("No pudimos cargar las tiendas. Revisa tu conexión.")).toBeNull();
+    // El aviso se quita en un efecto: con React 19 puede llegar un tick después.
+    await waitFor(() =>
+      expect(screen.queryByText("No pudimos cargar las tiendas. Revisa tu conexión.")).toBeNull(),
+    );
   });
 
   it("sin sesión: aviso con enlace a iniciar sesión", () => {

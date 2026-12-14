@@ -1,9 +1,10 @@
-import withPWAInit from "next-pwa";
-import { runtimeCaching } from "./lib/pwa/runtime-caching.mjs";
+import withSerwistInit from "@serwist/next";
 
-const withPWA = withPWAInit({
-  dest: "public",
-  runtimeCaching,
+// PWA: service worker generado por Serwist desde app/sw.ts → public/sw.js (gitignored).
+// Desactivado en desarrollo para no cachear HMR.
+const withSerwist = withSerwistInit({
+  swSrc: "app/sw.ts",
+  swDest: "public/sw.js",
   disable: process.env.NODE_ENV === "development",
 });
 
@@ -14,4 +15,4 @@ const nextConfig = {
     serverActions: { bodySizeLimit: "5mb" },
   },
 };
-export default withPWA(nextConfig);
+export default withSerwist(nextConfig);

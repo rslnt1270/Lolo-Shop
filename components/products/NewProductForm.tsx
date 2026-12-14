@@ -170,6 +170,11 @@ export function NewProductForm({
   const [colors, setColors] = useState<string[]>([]);
   const [colorText, setColorText] = useState("");
   const [titleEdited, setTitleEdited] = useState(false);
+  /**
+   * Copia síncrona de titleEdited: con React 19 un efecto de sugerencia ya
+   * programado puede ejecutarse después del onChange y pisar lo escrito.
+   */
+  const titleEditedRef = useRef(false);
   /** Si la subida o el guardado fallan en catálogo, el alta puede salir como Solo stock. */
   const [offerStock, setOfferStock] = useState(false);
   const submittingRef = useRef(false);
@@ -503,7 +508,9 @@ export function NewProductForm({
       brand: brand?.name ?? "",
       color: showColor ? resolveColorLabel(colorText, colors) : null,
     });
-    setFormData((prev) => (prev.title === suggested ? prev : { ...prev, title: suggested }));
+    setFormData((prev) =>
+      titleEditedRef.current || prev.title === suggested ? prev : { ...prev, title: suggested },
+    );
   }, [titleEdited, typeSlug, typeName, brand?.name, showColor, colorText, colors]);
 
   const changeDepartment = (departmentId: string) => {
@@ -518,7 +525,10 @@ export function NewProductForm({
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
-    if (name === "title") setTitleEdited(true);
+    if (name === "title") {
+      titleEditedRef.current = true;
+      setTitleEdited(true);
+    }
     setFormData(prev => ({ ...prev, [name]: value }));
   };
 
